@@ -1,0 +1,177 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Rollcall • Attendance planner</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:880px;padding:4vw;background:#f6f5ef;color:#18352d;font:16px system-ui}header,section,article,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{font-size:21px;font-weight:800}small,label,footer{font:600 12px system-ui;letter-spacing:.04em;color:#556960}h1{font:normal clamp(38px,7vw,68px)/1 Georgia;margin:42px 0 12px;letter-spacing:-.04em}p{line-height:1.5}section{background:#123d33;color:white;padding:28px;border-radius:22px;margin:28px 0}section small{color:#c4dccf}strong{display:block;font:42px Georgia;color:#dbff86}input,button{font:inherit;border:1px solid #ccd6cd;border-radius:10px;background:white;padding:11px;color:inherit;min-width:0}button{cursor:pointer;font-weight:600}button:hover{border-color:#287a58}form{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end}form input{display:block;width:100%;margin-top:6px}form button,header input{background:#dcf68f;border-color:transparent;color:#162f24}article{margin:14px 0;background:white;padding:20px;border-radius:16px}article div{flex:1;min-width:175px;overflow-wrap:anywhere}progress{display:block;width:100%;height:10px;accent-color:#308162;margin:8px 0}article b{font-size:18px}.warn{color:#ac4726}footer{margin-top:26px}#note{color:#973f23}@media(max-width:650px){form{grid-template-columns:1fr 1fr}form label:first-child,form button{grid-column:span 2}article div{flex-basis:100%}article button{padding:9px}section{padding:18px}}
+</style>
+<header>◩ Rollcall <label>Target <input id=target type=number min=1 max=99 value=75 required> %</label></header>
+<h1>Plan your next class.</h1>
+<p>Track each subject separately. See how many classes you can miss or how many to attend in a row to reach your target.</p>
+<section id=summary></section>
+<form id=entry>
+<label>Subject<input id=subject maxlength=45 placeholder="e.g. Physics" required></label>
+<label>Attended<input id=present type=number min=0 max=999999 required></label>
+<label>Held<input id=held type=number min=0 max=999999 required></label>
+<button id=submitBtn>Add subject</button></form>
+<p id=note role=status></p><main id=list></main>
+<footer><span id=statusLine>Saved in this browser · Equal weight per class</span><button id=undo disabled>Undo</button></footer>
+<details><summary>How it works</summary><p>Targets apply per subject. Decisions use exact counts even when the displayed percentage is rounded. Check your institution’s rules for labs and exemptions. Download this HTML to use offline. Browser storage may be cleared when private browsing ends.</p><p>The embedded Rattle source runs through a small JavaScript interpreter adapted from FrameStep. Contracts are checked at runtime. No formal proof is claimed.</p></details>
+<script type=text/plain id=core>
+// All sessions have equal weight. Targets are whole percentages.
+#[total]
+pub fn recover(p: u32, n: u32, t: u32) -> u32
+    requires { p ≤ n }
+    requires { n ≤ 1000000 }
+    requires { 0 < t }
+    requires { t < 100 }
+    ensures { result ≡ ((n * t - p * 100) + (99 - t)) / (100 - t) }
+{
+    if n * t < p * 100 { return 0; }
+    (n * t - p * 100 + (99 - t)) / (100 - t)
+}
+
+#[total]
+pub fn spare(p: u32, n: u32, t: u32) -> u32
+    requires { p ≤ n }
+    requires { n ≤ 1000000 }
+    requires { 0 < t }
+    requires { t < 100 }
+    ensures { result ≡ (p * 100) / t - n }
+{
+    if p * 100 < n * t { return 0; }
+    (p * 100) / t - n
+}
+</script><script>
+/*
+ * A small reader for attendance.rt only. This is not the Rattle compiler.
+ * It interprets unsigned expressions and checks contracts on the current
+ * inputs. It neither evaluates arbitrary JavaScript nor proves the program.
+ */
+function loadCore(source) {
+  const tokens = source.replace(/\/\/[^\n]*/g, '').match(/->|[a-zA-Z_]\w*|\d+|[^\s]/gu) || [];
+  const api = Object.create(null);
+  let i = 0;
+  const sees = t => tokens[i] === t;
+  function eat(t) {
+    if (!sees(t)) throw new SyntaxError('Expected ' + t + ' at token ' + i);
+    ++i;
+  }
+  function name() {
+    const n = tokens[i++];
+    if (!n || !/^[A-Za-z_]\w*$/.test(n)) throw new SyntaxError('Expected a name');
+    return n;
+  }
+  function u32(v) {
+    if (typeof v !== 'bigint' || v < 0n || v > 4294967295n) throw new RangeError('Expected u32');
+    return v;
+  }
+  const rank = new Map([['≡',1],['≤',1],['<',1],['+',2],['-',2],['*',3],['/',3]]);
+  function apply(op, a, b, contract) {
+    if (op === '≡') return a === b;
+    if (op === '<') return a < b;
+    if (op === '≤') return a <= b;
+    if (op === '/' && b === 0n) throw new RangeError('Division by zero');
+    const v = op === '+' ? a+b : op === '-' ? a-b : op === '*' ? a*b : a/b;
+    // AnTT naturals, as opposed to the machine arithmetic of a body.
+    return contract ? (v < 0n ? 0n : v) : u32(v);
+  }
+  function expr(contract, floor = 1) {
+    let lhs;
+    if (sees('(')) {
+      eat('('); lhs = expr(contract); eat(')');
+    } else if (/^\d+$/.test(tokens[i])) {
+      const c = BigInt(tokens[i++]);
+      lhs = () => c;
+    } else {
+      const id = name();
+      lhs = env => {
+        if (!Object.hasOwn(env,id)) throw new ReferenceError(id);
+        return env[id];
+      };
+    }
+    while (rank.get(tokens[i]) >= floor) {
+      const op = tokens[i++], left = lhs, right = expr(contract, rank.get(op)+1);
+      lhs = env => apply(op, left(env), right(env), contract);
+    }
+    return lhs;
+  }
+  while (i < tokens.length) {
+    for (const t of ['#','[','total',']','pub','fn']) eat(t);
+    const id = name(), params = [], before = [], after = [];
+    eat('(');
+    while (!sees(')')) {
+      params.push(name()); eat(':'); eat('u32');
+      if (!sees(')')) eat(',');
+    }
+    eat(')'); eat('->'); eat('u32');
+    while (sees('requires') || sees('ensures')) {
+      const list = tokens[i++] === 'requires' ? before : after;
+      eat('{'); list.push(expr(true)); eat('}');
+    }
+    eat('{');
+    const branches = [];
+    while (sees('if')) {
+      eat('if'); const condition = expr(false);
+      eat('{'); eat('return'); const value = expr(false); eat(';'); eat('}');
+      branches.push({condition,value});
+    }
+    const tail = expr(false);
+    eat('}');
+    api[id] = (...inputs) => {
+      if (params.length !== inputs.length) throw new TypeError('Wrong argument count');
+      const env = Object.create(null);
+      for (let k=0; k<params.length; ++k) {
+        if (!Number.isInteger(inputs[k])) throw new TypeError('Integer expected');
+        env[params[k]] = u32(BigInt(inputs[k]));
+      }
+      if (!before.every(f => f(env) === true)) throw new RangeError('Precondition failed in ' + id);
+      const branch = branches.find(b => b.condition(env));
+      env.result = u32((branch ? branch.value : tail)(env));
+      if (!after.every(f => f(env) === true)) throw new Error('Postcondition failed in ' + id);
+      return Number(env.result);
+    };
+  }
+  return Object.freeze(api);
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = loadCore;
+const calc=loadCore(core.textContent), key='rollcall-v1';
+let data={goal:75,rows:[]},previous=null,editing=-1;
+function storageWarning(){statusLine.textContent='Storage unavailable · Session only'}
+try{data=JSON.parse(localStorage.getItem(key))||data}catch{storageWarning()}
+function save(change){
+ previous=JSON.stringify(data);change();render()
+}
+function render(){
+ try{localStorage.setItem(key,JSON.stringify(data))}catch{storageWarning()}
+ entry.reset();editing=-1;submitBtn.textContent='Add subject';note.textContent='';
+ target.value=data.goal;undo.disabled=!previous;list.replaceChildren();
+ let below=0,met=0;
+ data.rows.forEach(({name,p,n},i)=>{
+ const need=calc.recover(p,n,data.goal),free=calc.spare(p,n,data.goal);
+ if(need)below++;else if(n)met++;
+ const card=document.createElement('article');
+ card.innerHTML='<div><b></b><progress max="100"></progress><small></small></div><div></div>';
+ card.querySelector('b').textContent=name;
+ card.querySelector('progress').value=n?p*100/n:0;
+ card.querySelector('small').textContent=p+' / '+n+' held'+(n?' · '+(100*p/n).toFixed(2)+'%':'');
+ const label=card.lastChild;
+ label.className=need?'warn':'';
+ label.textContent=!n?'No classes yet':need?'Attend next '+need:free?'Can miss '+free:'Attend next to stay on track';
+ function action(title,fn){let btn=document.createElement('button');btn.textContent=title;btn.onclick=fn;card.append(btn);return btn}
+ for(const [title,add] of [['Present',1],['Absent',0]])action(title,()=>save(()=>{data.rows[i].n++;data.rows[i].p+=add})).disabled=n>=999999;
+ action('Edit',()=>{editing=i;subject.value=name;present.value=p;held.value=n;submitBtn.textContent='Save changes';subject.focus()});
+ action('Remove',()=>save(()=>data.rows.splice(i,1)));
+ list.append(card)
+ });
+ summary.innerHTML=['Subjects','On target','Below target'].map((s,i)=>'<div><small>'+s+'</small><strong>'+[data.rows.length,met,below][i]+'</strong></div>').join('');
+ if(!data.rows.length)list.textContent='Add your first subject using the totals from your attendance portal.'
+}
+target.onchange=()=>{if(target.checkValidity())save(()=>data.goal=+target.value);else target.value=data.goal};
+entry.onsubmit=e=>{
+ e.preventDefault();
+ const name=subject.value.trim(),p=+present.value,n=+held.value;
+ if(!name||p>n){note.textContent='Enter a subject and keep attended classes at or below classes held.';return}
+ save(()=>data.rows[editing<0?data.rows.length:editing]={name,p,n})
+};
+undo.onclick=()=>{data=JSON.parse(previous);previous=null;render()};
+render()
+</script></html>
