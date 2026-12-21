@@ -1,20 +1,66 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Rollcall • Attendance planner</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;max-width:880px;padding:4vw;background:#f6f5ef;color:#18352d;font:16px system-ui}header,section,article,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{font-size:21px;font-weight:800}small,label,footer{font:600 12px system-ui;letter-spacing:.04em;color:#556960}h1{font:normal clamp(38px,7vw,68px)/1 Georgia;margin:42px 0 12px;letter-spacing:-.04em}p{line-height:1.5}section{background:#123d33;color:white;padding:28px;border-radius:22px;margin:28px 0}section small{color:#c4dccf}strong{display:block;font:42px Georgia;color:#dbff86}input,button{font:inherit;border:1px solid #ccd6cd;border-radius:10px;background:white;padding:11px;color:inherit;min-width:0}button{cursor:pointer;font-weight:600}button:hover{border-color:#287a58}form{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end}form input{display:block;width:100%;margin-top:6px}form button,header input{background:#dcf68f;border-color:transparent;color:#162f24}article{margin:14px 0;background:white;padding:20px;border-radius:16px}article div{flex:1;min-width:175px;overflow-wrap:anywhere}progress{display:block;width:100%;height:10px;accent-color:#308162;margin:8px 0}article b{font-size:18px}.warn{color:#ac4726}footer{margin-top:26px}#note{color:#973f23}@media(max-width:650px){form{grid-template-columns:1fr 1fr}form label:first-child,form button{grid-column:span 2}article div{flex-basis:100%}article button{padding:9px}section{padding:18px}}
+*{box-sizing:border-box}body{margin:auto;max-width:880px;padding:4vw;background:#f6f5ef;color:#18352d;font:16px system-ui}header,section,article,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{font-size:21px;font-weight:800}small,label,footer{font:600 12px system-ui;letter-spacing:.04em;color:#556960}h1{font:normal clamp(38px,7vw,68px)/1 Georgia;margin:42px 0 12px;letter-spacing:-.04em}p{line-height:1.5}section{background:#123d33;color:white;padding:28px;border-radius:22px;margin:28px 0}section small{color:#c4dccf}strong{display:block;font:42px Georgia;color:#dbff86}input,button{font:inherit;font-size:16px;border:1px solid #ccd6cd;border-radius:10px;background:white;padding:11px;color:inherit;min-width:0}button{cursor:pointer;font-weight:600}button:hover{border-color:#287a58}form{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end}form input{display:block;width:100%;margin-top:6px}form button,header input{background:#dcf68f;border-color:transparent;color:#162f24}article{margin:14px 0;background:white;padding:20px;border-radius:16px}article div{flex:1;min-width:175px;overflow-wrap:anywhere}progress{display:block;width:100%;height:10px;accent-color:#308162;margin:8px 0}article b{font-size:18px}.warn{color:#ac4726}footer{margin-top:26px}#note{color:#973f23}@media(max-width:650px){form{grid-template-columns:1fr 1fr}form label:first-child,form button{grid-column:span 2}article div{flex-basis:100%}article button{padding:9px}section{padding:18px}}
 </style>
 <header>◩ Rollcall <label>Target <input id=target type=number min=1 max=99 value=75 required> %</label></header>
-<h1>Plan your next class.</h1>
-<p>Track each subject separately. See how many classes you can miss or how many to attend in a row to reach your target.</p>
+<h1>Your attendance calendar.</h1>
+<p>Import your timetable, log attendance and see how many classes you can miss.</p>
 <section id=summary></section>
+<style>
+.box{background:white;padding:clamp(12px,3vw,24px);border-radius:19px;margin:16px 0}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h2,h3{margin:10px 0;font-weight:600}h2{font:30px Georgia}
+summary{cursor:pointer;font-weight:650}button,input,textarea,select{max-width:100%}
+textarea,select{font:16px system-ui;border:1px solid #c9d6d1;border-radius:10px;padding:10px;color:inherit;background:white}
+textarea{width:100%;margin:10px 0}
+#grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin:14px 0}
+#grid button{padding:6px 0;min-height:52px;border:1px solid transparent;background:#f5f7f3;font-weight:500}
+#grid .today{border-color:#48816b}#grid .chosen{background:#173f34;color:white}
+.dot{display:inline-block;border-radius:50%;width:7px;height:7px;margin:1px}
+.P{background:#57bc86}.A{background:#f07960}.U{background:#eab744}.F{background:#8da9db}.C{background:#aaa}
+.primary{background:#dcf68f;border-color:transparent}
+#agenda>div{border-top:1px solid #ddd;padding:12px 0;overflow-wrap:anywhere}
+#agenda select{margin-left:auto}
+[hidden]{display:none!important}
+#message,#note{white-space:pre-line}
+#dates label{flex:1;min-width:130px}#dates input{width:100%}
+#uploads input{display:block;margin:6px 0;width:100%}
+button:disabled{opacity:.5}
+</style>
+<div class=box id=uploads>
+<h2>Set up your semester</h2><p><button class=primary id=sem6>Load Semester 6 subjects</button></p>
+<div class=row><label>Upload syllabus<input type=file id=sy accept=".png,.jpeg,.jpg,.webp,.pdf,.csv,.txt,.tsv"></label>
+<label>Upload timetable<input type=file id=tt accept=".png,.jpeg,.jpg,.webp,.pdf,.csv,.txt,.tsv"></label></div>
+<small>PDF, image, text or CSV · English scans run on this device. Internet required for PDF and image tools.</small>
+<p><button id=manual>Set weekly schedule</button> <button id=paste>Paste subjects</button></p>
+<div id=review hidden>
+<strong style="color:#173f34;font-size:24px" id=kind></strong>
+<p id=hint></p>
+<div id=dates class=row><label>Count from<input type=date id=startDate></label><label>Last day<input type=date id=endDate></label></div>
+<textarea id=draft rows=7 aria-label="Review import"></textarea>
+<details><summary>Original text</summary><textarea id=raw rows=5 aria-label="Extracted text"></textarea><button id=parseAgain>Scan text again</button></details>
+<p class=row><button class=primary id=apply>Save</button><button id=closeReview>Cancel</button></p>
+</div><p id=message role=status></p>
+</div>
+<div class=box>
+<div class=row><h2 id=month style="margin-right:auto"></h2><button id=back aria-label="Previous month">‹</button><button id=nowBtn>Today</button><button id=next aria-label="Next month">›</button></div>
+<div id=grid></div>
+<small><i class="dot P"></i> Present　<i class="dot A"></i> Absent　<i class="dot U"></i> Unmarked　<i class="dot F"></i> Upcoming　<i class="dot C"></i> Cancelled</small>
+<h3 id=chosenDay></h3><div id=agenda></div>
+<div class=row><select id=course aria-label="Subject for extra class"></select><button id=extra>Add extra class</button></div>
+<p><small>Counts use India time. A lecture adds 1 to Held at its end, including when you reopen Rollcall. Mark Present to add 1 to Attended. Unmarked classes count only toward Held. Cancelled classes count toward neither.</small></p>
+</div>
+<h2>Subjects</h2>
+<p id=guidance>Enter prior totals only. Use the calendar for new classes.</p>
 <form id=entry>
-<label>Subject<input id=subject maxlength=45 placeholder="e.g. Physics" required></label>
-<label>Attended<input id=present type=number min=0 max=999999 required></label>
-<label>Held<input id=held type=number min=0 max=999999 required></label>
+<label>Subject<input id=subject maxlength=100 placeholder="e.g. Physics" required></label>
+<label>Attended<input id=present type=number value=0 min=0 max=900000 required></label>
+<label>Held<input id=held type=number value=0 min=0 max=900000 required></label>
 <button id=submitBtn>Add subject</button></form>
 <p id=note role=status></p><main id=list></main>
 <footer><span id=statusLine>Saved in this browser · Equal weight per class</span><button id=undo disabled>Undo</button></footer>
-<details><summary>How it works</summary><p>Targets apply per subject. Decisions use exact counts even when the displayed percentage is rounded. Check your institution’s rules for labs and exemptions. Download this HTML to use offline. Browser storage may be cleared when private browsing ends.</p><p>The embedded Rattle source runs through a small JavaScript interpreter adapted from FrameStep. Contracts are checked at runtime. No formal proof is claimed.</p></details>
+<details style="margin-top:24px"><summary>How it works</summary><p>Targets apply per subject. Decisions use exact counts even when the displayed percentage is rounded. Check your institution’s rules for labs and exemptions. Records stay on this device and do not sync across browsers. Browser storage may be cleared when private browsing ends.</p><p>The embedded Rattle source runs through a small JavaScript interpreter adapted from FrameStep. Contracts are checked at runtime. No formal proof is claimed.</p></details>
 <script type=text/plain id=core>
 // All sessions have equal weight. Targets are whole percentages.
 #[total]
@@ -40,7 +86,7 @@ pub fn spare(p: u32, n: u32, t: u32) -> u32
     if p * 100 < n * t { return 0; }
     (p * 100) / t - n
 }
-</script><script>
+</script><script src="scan.js"></script><script>
 /*
  * A small reader for attendance.rt only. This is not the Rattle compiler.
  * It interprets unsigned expressions and checks contracts on the current
@@ -133,45 +179,4 @@ function loadCore(source) {
   return Object.freeze(api);
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = loadCore;
-const calc=loadCore(core.textContent), key='rollcall-v1';
-let data={goal:75,rows:[]},previous=null,editing=-1;
-function storageWarning(){statusLine.textContent='Storage unavailable · Session only'}
-try{data=JSON.parse(localStorage.getItem(key))||data}catch{storageWarning()}
-function save(change){
- previous=JSON.stringify(data);change();render()
-}
-function render(){
- try{localStorage.setItem(key,JSON.stringify(data))}catch{storageWarning()}
- entry.reset();editing=-1;submitBtn.textContent='Add subject';note.textContent='';
- target.value=data.goal;undo.disabled=!previous;list.replaceChildren();
- let below=0,met=0;
- data.rows.forEach(({name,p,n},i)=>{
- const need=calc.recover(p,n,data.goal),free=calc.spare(p,n,data.goal);
- if(need)below++;else if(n)met++;
- const card=document.createElement('article');
- card.innerHTML='<div><b></b><progress max="100"></progress><small></small></div><div></div>';
- card.querySelector('b').textContent=name;
- card.querySelector('progress').value=n?p*100/n:0;
- card.querySelector('small').textContent=p+' / '+n+' held'+(n?' · '+(100*p/n).toFixed(2)+'%':'');
- const label=card.lastChild;
- label.className=need?'warn':'';
- label.textContent=!n?'No classes yet':need?'Attend next '+need:free?'Can miss '+free:'Attend next to stay on track';
- function action(title,fn){let btn=document.createElement('button');btn.textContent=title;btn.onclick=fn;card.append(btn);return btn}
- for(const [title,add] of [['Present',1],['Absent',0]])action(title,()=>save(()=>{data.rows[i].n++;data.rows[i].p+=add})).disabled=n>=999999;
- action('Edit',()=>{editing=i;subject.value=name;present.value=p;held.value=n;submitBtn.textContent='Save changes';subject.focus()});
- action('Remove',()=>save(()=>data.rows.splice(i,1)));
- list.append(card)
- });
- summary.innerHTML=['Subjects','On target','Below target'].map((s,i)=>'<div><small>'+s+'</small><strong>'+[data.rows.length,met,below][i]+'</strong></div>').join('');
- if(!data.rows.length)list.textContent='Add your first subject using the totals from your attendance portal.'
-}
-target.onchange=()=>{if(target.checkValidity())save(()=>data.goal=+target.value);else target.value=data.goal};
-entry.onsubmit=e=>{
- e.preventDefault();
- const name=subject.value.trim(),p=+present.value,n=+held.value;
- if(!name||p>n){note.textContent='Enter a subject and keep attended classes at or below classes held.';return}
- save(()=>data.rows[editing<0?data.rows.length:editing]={name,p,n})
-};
-undo.onclick=()=>{data=JSON.parse(previous);previous=null;render()};
-render()
-</script></html>
+</script><script src="app.js"></script></html>

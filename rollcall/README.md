@@ -1,9 +1,15 @@
 # Rollcall
-Download **index.html** with GitHub’s Download raw file button and open it in a browser. No server or account required. Keep the file in the same location, since browser storage for local files varies by browser.
 
-Enter attended and held counts per course, then log each new class with Present or Absent. For example, 14 out of 20 at a 75% target requires four consecutive attended classes to reach 18 out of 24. Undo reverses the last change until reload.
+[Open Rollcall](https://rollcall-lb.vercel.app/) · [Review the seven Semester 6 subjects](https://rollcall-lb.vercel.app/#sem6)
 
-## Development
-The browser interprets the embedded copy of attendance.rt using a limited unsigned arithmetic interpreter adapted from FrameStep. The Rattle functions calculate the smallest recovery streak and largest safe absence count. Contracts run on each call. Native compilation and formal verification have not been performed.
+Save the preset or import a syllabus, then review your weekly timetable and semester dates. Check scanned rows before saving. Schedule changes replace classes from the chosen start date onward. Enter prior totals only for classes outside the calendar.
 
-After editing attendance.rt, copy it into the core script block in index.html and run `node test.cjs`. Tests check source synchronization, integer boundaries, minimality and maximality across 49,104 cases, plus a simulated UI and storage flow.
+Lectures count as held after their end time in India, including when reopening the app. Mark each session Present, Absent or Cancelled on the calendar. Unmarked sessions count as held. Records stay in the current browser.
+
+## Run and test
+
+Serve this directory with `python -m http.server 8000` and open http://localhost:8000. Keep index.html, scan.js and app.js together. PDF and image imports load PDF.js and Tesseract.js over the internet.
+
+Run `node test.cjs` from this directory with Node 22 or newer. Tests cover attendance arithmetic, import parsing, scheduling, status changes, existing totals and preset deduplication using a simulated UI. They do not run OCR or a real browser.
+
+The page interprets the embedded copy of attendance.rt with a limited JavaScript interpreter adapted from FrameStep. Update both copies together. Contracts are checked at runtime without native compilation or formal proof.
